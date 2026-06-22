@@ -1,0 +1,50 @@
+version: "3.9"
+
+# Local development environment.
+# Mounts your AWS credentials read-only so boto3 can call Bedrock + S3.
+# All env vars come from your .env file — copy .env.example to .env first.
+
+services:
+
+  agent-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: schema-drift-agent:local
+    container_name: schema-drift-agent
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      # Override to point at real AWS, not localstack
+      - AWS_DEFAULT_REGION=${AWS_REGION:-us-east-1}
+    volumes:
+      # Mount AWS credentials for local testing
+      - "${USERPROFILE}/.aws:/home/appuser/.aws:ro"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+    restart: unless-stopped
+
+  # One-shot pipeline runner — useful for smoke-testing the full pipeline
+  pipeline-runner:
+    image: schema-drift-agent:local
+    container_name: schema-drift-pipeline
+    depends_on:
+      agent-api:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - AWS_DEFAULT_REGION=${AWS_REGION:-us-east-1}
+    volumes:
+      - "${USERPROFILE}/.aws:/home/appuser/.aws:ro"
+    entrypoint: ["python", "run.py"]
+    command: ["agent"]
+    profiles:
+      - run-once

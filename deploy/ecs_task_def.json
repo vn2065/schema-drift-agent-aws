@@ -1,0 +1,73 @@
+{
+  "family": "schema-drift-agent",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/schema-drift-demo-ecs-execution-role",
+  "taskRoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/schema-drift-demo-ecs-task-role",
+  "containerDefinitions": [
+    {
+      "name": "schema-drift-agent",
+      "image": "<ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com/schema-drift-agent:latest",
+      "portMappings": [
+        {
+          "containerPort": 8080,
+          "hostPort": 8080,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        {"name": "AWS_REGION",              "value": "<REGION>"},
+        {"name": "BEDROCK_REGION",          "value": "<REGION>"},
+        {"name": "REDSHIFT_DB_NAME",        "value": "schema_drift_db"},
+        {"name": "REDSHIFT_MASTER_USER",    "value": "admin"},
+        {"name": "REDSHIFT_PORT",           "value": "5439"},
+        {"name": "CLOUDWATCH_NAMESPACE",    "value": "SchemaDriftAgent/Pipeline"},
+        {"name": "BAD_RECORD_THRESHOLD",    "value": "0.01"},
+        {"name": "BEDROCK_ENABLE_CACHE",    "value": "true"},
+        {"name": "BEDROCK_MODEL_ID",       "value": "us.anthropic.claude-sonnet-4-6"},
+        {"name": "BEDROCK_MODEL_SONNET",   "value": "us.anthropic.claude-sonnet-4-6"},
+        {"name": "BEDROCK_MODEL_HAIKU",    "value": "us.anthropic.claude-haiku-4-5-20251001-v1:0"}
+      ],
+      "secrets": [
+        {
+          "name": "REDSHIFT_HOST",
+          "valueFrom": "schema-drift/redshift-host"
+        },
+        {
+          "name": "REDSHIFT_MASTER_PASSWORD",
+          "valueFrom": "schema-drift/redshift-password"
+        },
+        {
+          "name": "REDSHIFT_ROLE_ARN",
+          "valueFrom": "schema-drift/redshift-role-arn"
+        },
+        {
+          "name": "S3_BUCKET_NAME",
+          "valueFrom": "schema-drift/s3-bucket"
+        },
+        {
+          "name": "SNS_TOPIC_ARN",
+          "valueFrom": "schema-drift/sns-topic-arn"
+        }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "curl -f http://localhost:8080/health || exit 1"],
+        "interval": 30,
+        "timeout": 10,
+        "retries": 3,
+        "startPeriod": 15
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/schema-drift-agent",
+          "awslogs-region": "<REGION>",
+          "awslogs-stream-prefix": "ecs"
+        }
+      },
+      "essential": true
+    }
+  ]
+}
